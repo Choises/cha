@@ -654,23 +654,28 @@
             deviceInput.click();
         });
 
-                deviceInput.addEventListener('change', (e) => {
+                        deviceInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
+            const isGifFile = (file.type === 'image/gif') || file.name.toLowerCase().endsWith('.gif');
             const reader = new FileReader();
+
             reader.onload = function(event) {
-                // Αν το αρχείο είναι GIF, το στέλνουμε αυτούσιο για να μην χάσει την κίνηση!
-                if (file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif') || event.target.result.startsWith('data:image/gif')) {
+                const rawResult = event.target.result;
+
+                // Αν είναι GIF, το στέλνουμε αυτούσιο χωρίς καμία επεξεργασία
+                if (isGifFile || rawResult.startsWith('data:image/gif')) {
                     soundSend.play().catch(err => console.log('Ήχος'));
                     socket.emit('send-message', { 
                         isImage: true,
                         messageId: 'msg_' + Math.random().toString(36).substr(2, 9), 
                         name: usernameInput.value.trim() || 'Επισκέπτης', 
-                        message: event.target.result, 
+                        message: rawResult, 
                         color: userColor, 
                         userId: myUserId 
                     });
+                    deviceInput.value = ''; // Καθαρισμός ΑΦΟΥ σταλεί
                     return;
                 }
 
@@ -702,11 +707,11 @@
                         color: userColor, 
                         userId: myUserId 
                     });
+                    deviceInput.value = ''; // Καθαρισμός ΑΦΟΥ σταλεί
                 };
-                img.src = event.target.result;
+                img.src = rawResult;
             };
             reader.readAsDataURL(file);
-            deviceInput.value = ''; 
         });
     }
 </script>  

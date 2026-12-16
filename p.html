@@ -658,9 +658,10 @@
             });
         });
     });
-    // Λειτουργία επιλογής, συμπίεσης και αποστολής εικόνας από τη συσκευή
+        // Λειτουργία επιλογής & αυτόματης αποστολής GIF/Εικόνων μέσω ImgBB
     const imageBtn = document.getElementById('image-btn');
     const deviceInput = document.getElementById('device-image-input');
+    const imgbbApiKey = 'fa168cfff24cac3f2248f9301f915fe1';
 
     if (imageBtn && deviceInput) {
         imageBtn.addEventListener('click', (e) => {
@@ -668,36 +669,68 @@
             deviceInput.click();
         });
 
-                        deviceInput.addEventListener('change', (e) => {
+        deviceInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
+            // Ένδειξη ότι ανεβαίνει το αρχείο
+            const originalIcon = imageBtn.innerHTML;
+            imageBtn.innerHTML = '⏳';
+            imageBtn.disabled = true;
+
             const isGifFile = (file.type === 'image/gif') || file.name.toLowerCase().endsWith('.gif');
+
+            // Συνάρτηση που ανεβάζει το αρχείο στο ImgBB και στέλνει το κανονικό URL στο chat
+            function uploadToImgBB(fileOrBlob) {
+                const formData = new FormData();
+                formData.append('image', fileOrBlob);
+
+                const uploadUrl = 'https://' + 'api.imgbb' + '.com/1/upload?key=' + imgbbApiKey;
+
+                fetch(uploadUrl, {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(result => {
+                    if (result && result.success && result.data && result.data.url) {
+                        soundSend.play().catch(err => console.log('Ήχος'));
+                        socket.emit('send-message', { 
+                            isImage: true,
+                            messageId: 'msg_' + Math.random().toString(36).substr(2, 9), 
+                            name: usernameInput.value.trim() || 'Επισκέπτης', 
+                            message: result.data.url, 
+                            color: userColor, 
+                            userId: myUserId 
+                        });
+                    } else {
+                        alert('Σφάλμα κατά το ανέβασμα της εικόνας.');
+                    }
+                })
+                .catch(err => {
+                    console.log('Upload error:', err);
+                    alert('Αποτυχία σύνδεσης για ανέβασμα εικόνας.');
+                })
+                .finally(() => {
+                    imageBtn.innerHTML = originalIcon;
+                    imageBtn.disabled = false;
+                    deviceInput.value = '';
+                });
+            }
+
+            // Αν είναι GIF, το ανεβάζουμε αυτούσιο για να διατηρήσει την κίνηση!
+            if (isGifFile) {
+                uploadToImgBB(file);
+                return;
+            }
+
+            // Αν είναι απλή φωτογραφία (JPG/PNG), τη συμπιέζουμε λίγο για να ανεβαίνει σε κλάσματα δευτερολέπτου
             const reader = new FileReader();
-
             reader.onload = function(event) {
-                const rawResult = event.target.result;
-
-                // Αν είναι GIF, το στέλνουμε αυτούσιο χωρίς καμία επεξεργασία
-                if (isGifFile || rawResult.startsWith('data:image/gif')) {
-                    soundSend.play().catch(err => console.log('Ήχος'));
-                    socket.emit('send-message', { 
-                        isImage: true,
-                        messageId: 'msg_' + Math.random().toString(36).substr(2, 9), 
-                        name: usernameInput.value.trim() || 'Επισκέπτης', 
-                        message: rawResult, 
-                        color: userColor, 
-                        userId: myUserId 
-                    });
-                    deviceInput.value = ''; // Καθαρισμός ΑΦΟΥ σταλεί
-                    return;
-                }
-
-                // Για όλες τις άλλες φωτογραφίες (JPG, PNG κ.λπ.) κάνουμε συμπίεση
                 const img = new Image();
                 img.onload = function() {
                     const canvas = document.createElement('canvas');
-                    const MAX_WIDTH = 600;
+                    const MAX_WIDTH = 800;
                     let width = img.width;
                     let height = img.height;
 
@@ -710,20 +743,11 @@
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, width, height);
 
-                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
-                    soundSend.play().catch(err => console.log('Ήχος'));
-
-                    socket.emit('send-message', { 
-                        isImage: true,
-                        messageId: 'msg_' + Math.random().toString(36).substr(2, 9), 
-                        name: usernameInput.value.trim() || 'Επισκέπτης', 
-                        message: compressedDataUrl, 
-                        color: userColor, 
-                        userId: myUserId 
-                    });
-                    deviceInput.value = ''; // Καθαρισμός ΑΦΟΥ σταλεί
+                    canvas.toBlob(function(blob) {
+                        uploadToImgBB(blob);
+                    }, 'image/jpeg', 0.8);
                 };
-                img.src = rawResult;
+                img.src = event.target.result;
             };
             reader.readAsDataURL(file);
         });

@@ -654,12 +654,27 @@
             deviceInput.click();
         });
 
-        deviceInput.addEventListener('change', (e) => {
+                deviceInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
             const reader = new FileReader();
             reader.onload = function(event) {
+                // Αν το αρχείο είναι GIF, το στέλνουμε αυτούσιο για να μην χάσει την κίνηση!
+                if (file.type === 'image/gif') {
+                    soundSend.play().catch(err => console.log('Ήχος'));
+                    socket.emit('send-message', { 
+                        isImage: true,
+                        messageId: 'msg_' + Math.random().toString(36).substr(2, 9), 
+                        name: usernameInput.value.trim() || 'Επισκέπτης', 
+                        message: event.target.result, 
+                        color: userColor, 
+                        userId: myUserId 
+                    });
+                    return;
+                }
+
+                // Για όλες τις άλλες φωτογραφίες (JPG, PNG κ.λπ.) κάνουμε συμπίεση
                 const img = new Image();
                 img.onload = function() {
                     const canvas = document.createElement('canvas');

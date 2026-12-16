@@ -529,9 +529,23 @@
         
                 if (data.isVoice) { 
             msgEl.innerHTML = `${delBtn}<strong style="color:${data.color || '#00ffcc'};">${data.name}:</strong><audio controls style="max-width:180px;height:30px;display:block;" src="${data.message}"></audio>`; 
-        } else if (data.isImage) {
-            msgEl.innerHTML = `${delBtn}<strong style="color:${data.color || '#00ffcc'};">${data.name}:</strong><img src="${data.message}" style="max-width: 100%; max-height: 150px; border-radius: 8px; display: block; margin-top: 5px; border: 1px solid #333; cursor: pointer;" onclick="zoomImage(this.src)" alt="Φωτογραφία" />`;
-        } else { 
+            } else if (data.isImage) {
+         let finalImgSrc = data.message;
+         if (data.message.startsWith('data:image/')) {
+             try {
+                 const parts = data.message.split(',');
+                 const mime = parts[0].match(/:(.*?);/)[1];
+                 const bstr = atob(parts[1]);
+                 let n = bstr.length;
+                 const u8arr = new Uint8Array(n);
+                 while (n--) { u8arr[n] = bstr.charCodeAt(n); }
+                 const blob = new Blob([u8arr], { type: mime });
+                 finalImgSrc = URL.createObjectURL(blob);
+             } catch (err) { console.log(err); }
+         }
+         msgEl.innerHTML = `${delBtn}<strong style="color:${data.color || '#00ffcc'};">${data.name}:</strong><img src="${finalImgSrc}" style="max-width: 100%; max-height: 150px; border-radius: 8px; display: block; margin-top: 5px; border: 1px solid #333; cursor: pointer;" onclick="zoomImage(this.src)" alt="Φωτογραφία" />`;
+     }
+ else { 
             msgEl.innerHTML = `${delBtn}<strong style="color:${data.color || '#00ffcc'};">${data.name}:</strong> <span style="color: #ffff00; font-style: italic;">${linkify(data.message)}</span>`; 
         }
        messagesContainer.appendChild(msgEl); messagesContainer.scrollTop = messagesContainer.scrollHeight;

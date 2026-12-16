@@ -661,7 +661,7 @@
             const reader = new FileReader();
             reader.onload = function(event) {
                 // Αν το αρχείο είναι GIF, το στέλνουμε αυτούσιο για να μην χάσει την κίνηση!
-                if (file.type === 'image/gif') {
+                if (file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif') || event.target.result.startsWith('data:image/gif')) {
                     soundSend.play().catch(err => console.log('Ήχος'));
                     socket.emit('send-message', { 
                         isImage: true,
